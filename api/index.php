@@ -173,6 +173,19 @@ function current_user(): ?array {
     if (!is_array($headerData) || ($headerData['alg'] ?? '') !== 'HS256' || !is_array($payload)) return $cached = null;
     $expected = hash_hmac('sha256', $h . '.' . $p, jwt_secret(), true);
     if (!hash_equals($expected, $signature) || (int)($payload['exp'] ?? 0) < time() || empty($payload['sub'])) return $cached = null;
+
+    // The signed token identifies the user; live permissions always come from PostgreSQL.
+    // This makes role changes, admin demotions and account deletion effective immediately.
+    $liveUser = sql_one(
+        'SELECT role, is_admin AS "isAdmin", can_view_monitoring AS "canViewMonitoring" FROM users WHERE username = :username LIMIT 1',
+        ['username' => (string)$payload['sub']]
+    );
+    if (!$liveUser) return $cached = null;
+
+    $payload['role'] = (string)($liveUser['role'] ?? '');
+    $payload['isAdmin'] = pg_bool($liveUser['isAdmin'] ?? false);
+    $payload['canViewMonitoring'] = pg_bool($liveUser['canViewMonitoring'] ?? false);
+
     return $cached = $payload;
 }
 
@@ -491,7 +504,7 @@ try {
         $b = $body();
         $target = strtolower(trim((string)($b['username'] ?? '')));
         if ($target === '') respond(['error' => 'ไม่มี username'], 400);
-        if ($target === $user['sub'] && array_key_exists('isAdmin', $b) && $b['isAdmin'] === false) respond(['error' => 'ไม่สามารถถอดสิทธิ์แอดมินของตัวเองได้'], 400);
+        if ($target === $user['sub'] && array_key_exists('isAdmin', $b) && !pg_bool($b['isAdmin'])) respond(['error' => 'ไม่สามารถถอดสิทธิ์แอดมินของตัวเองได้'], 400);
         if (!sql_one('SELECT username FROM users WHERE username = :u', ['u' => $target])) respond(['error' => 'ไม่พบผู้ใช้'], 404);
         $allowed = ['role' => 'role', 'isAdmin' => 'is_admin', 'canViewMonitoring' => 'can_view_monitoring', 'description' => 'description'];
         foreach ($allowed as $key => $column) {
@@ -545,9 +558,9 @@ try {
         $isForced = (bool)($b['isForced'] ?? false);
         $targetUser = (string)($b['username'] ?? '');
         $username = (string)$user['sub'];
-        if ($isForced && $targetUser !== '' && $targetUser !== $username) {
+        if ($isForced) {
             if (!can_monitor($user)) respond(['error' => 'ไม่มีสิทธิ์บังคับออกเวร'], 403);
-            $username = $targetUser;
+            if ($targetUser !== '' && $targetUser !== $username) $username = $targetUser;
         }
         $t = now_thai();
         $pdo = db();
