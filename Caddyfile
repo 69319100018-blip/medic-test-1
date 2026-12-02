@@ -12,5 +12,8 @@
     @privateFiles path /.git/* /.env* /.gitignore /.dockerignore /php.env.example /env.example /api/env* /api/*.js /api/*.json /server-local/* /schema.sql /package.json /package-lock.json /README* /Dockerfile* /Caddyfile /composer.json /composer.lock
     respond @privateFiles 404
 
+    @root path /
+    rewrite @root /index.html
+
     php_server
 }

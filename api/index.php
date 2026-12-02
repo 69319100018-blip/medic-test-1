@@ -68,22 +68,36 @@ function db(): PDO {
     }
 }
 
+function execute_params(PDOStatement $statement, array $params): void {
+    foreach ($params as $key => $value) {
+        $parameter = is_int($key) ? $key + 1 : ':' . ltrim((string)$key, ':');
+        $type = match (true) {
+            is_bool($value) => PDO::PARAM_BOOL,
+            is_int($value) => PDO::PARAM_INT,
+            $value === null => PDO::PARAM_NULL,
+            default => PDO::PARAM_STR,
+        };
+        $statement->bindValue($parameter, $value, $type);
+    }
+    $statement->execute();
+}
+
 function sql_all(string $sql, array $params = []): array {
     $statement = db()->prepare($sql);
-    $statement->execute($params);
+    execute_params($statement, $params);
     return $statement->fetchAll();
 }
 
 function sql_one(string $sql, array $params = []): ?array {
     $statement = db()->prepare($sql);
-    $statement->execute($params);
+    execute_params($statement, $params);
     $row = $statement->fetch();
     return $row === false ? null : $row;
 }
 
 function sql_exec(string $sql, array $params = []): int {
     $statement = db()->prepare($sql);
-    $statement->execute($params);
+    execute_params($statement, $params);
     return $statement->rowCount();
 }
 
@@ -547,6 +561,7 @@ try {
             $inserted = sql_one("INSERT INTO shift_logs (username, type, date_th, time_th, duration, is_forced) VALUES (:u, 'ออกเวร', :d, :t, :duration, :forced) RETURNING id, username, type, date_th AS date, time_th AS time, duration, is_forced AS \"isForced\"", ['u' => $username, 'd' => $t['date'], 't' => $t['time'], 'duration' => $duration, 'forced' => $isForced]);
             $pdo->commit();
         } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
+        if (is_array($inserted)) $inserted['isForced'] = pg_bool($inserted['isForced'] ?? $isForced);
         notify_shift('ออกเวร', $username, lookup_user_profile($username), $t, $duration, $isForced);
         respond(($inserted ?: []) + ['duration' => $duration]);
     }
