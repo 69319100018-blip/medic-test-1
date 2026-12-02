@@ -1,0 +1,23 @@
+# Secrets and environment files
+.env
+.env.*
+**/.env
+**/.env.*
+**/env
+api/env
+server-local/env
+
+# Dependencies / generated files
+node_modules/
+**/node_modules/
+vendor/
+**/vendor/
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+dist/
+build/
+.tmp/
+*.bak

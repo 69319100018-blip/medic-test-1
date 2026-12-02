@@ -1,0 +1,16 @@
+:{$PORT:80} {
+    root * /app
+    encode zstd gzip
+
+    header {
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "SAMEORIGIN"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        -Server
+    }
+
+    @privateFiles path /.git/* /.env* /api/env* /api/*.js /api/*.json /server-local/* /schema.sql /package.json /package-lock.json /README* /Dockerfile* /Caddyfile /composer.json /composer.lock /env.example /php.env.example
+    respond @privateFiles 404
+
+    php_server
+}
