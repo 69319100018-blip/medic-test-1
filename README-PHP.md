@@ -6,8 +6,10 @@ This branch ports the application backend from Node.js to PHP 8.4 + FrankenPHP. 
 
 - `api/index.php` replaces the Node.js serverless API and preserves the `/api/*` contract used by `js/api-client.js`.
 - PDO PostgreSQL connects to the existing Neon database. The existing `schema.sql` remains unchanged; no migration or seed is required.
-- PHP `password_verify()` supports the current bcrypt hashes. JWT remains HS256 with the same claims and 12-hour expiry. Keep the existing `JWT_SECRET` during migration testing so current tokens can still validate.
+- PHP `password_verify()` supports the current bcrypt hashes. JWT remains HS256 with the same claims and 12-hour expiry. The token subject identifies the user, while role and permission flags are reloaded from PostgreSQL on each authenticated request so role changes and account removal take effect immediately. Keep the existing `JWT_SECRET` during migration testing so current tokens can still validate.
 - Discord webhook environment variable names remain compatible.
+
+- Forced check-out requires current monitoring/admin permission even when a caller forges the request payload. The API also rejects self-demotion from admin using normalized boolean input.
 - `Dockerfile.vercel` builds a PHP 8.4 FrankenPHP container for Vercel's Container runtime. `Caddyfile` serves the current static frontend and routes API requests to PHP.
 
 ## Environment variables
