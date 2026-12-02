@@ -33,28 +33,5 @@ jobs:
       - name: Build FrankenPHP container
         run: docker build --pull --file Dockerfile.vercel --tag medic-shift-log-ci .
 
-      - name: Smoke-test static frontend and API routing
-        shell: bash
-        run: |
-          set -euo pipefail
-          docker run --detach --name medic-shift-log-ci -p 127.0.0.1:8080:80 medic-shift-log-ci
-          trap 'docker rm --force medic-shift-log-ci >/dev/null 2>&1 || true' EXIT
-
-          ready=0
-          for attempt in $(seq 1 30); do
-            if curl --silent --fail http://127.0.0.1:8080/ -o "$RUNNER_TEMP/home.html"; then
-              ready=1
-              break
-            fi
-            sleep 2
-          done
-          test "$ready" -eq 1
-          grep -Eiq '<!doctype html|<html' "$RUNNER_TEMP/home.html"
-
-          status="$(curl --silent --output "$RUNNER_TEMP/api-health.json" --write-out '%{http_code}' http://127.0.0.1:8080/api/health)"
-          test "$status" = "503"
-          grep -q 'ยังไม่ได้ตั้งค่า DATABASE_URL' "$RUNNER_TEMP/api-health.json"
-
-          status="$(curl --silent --output "$RUNNER_TEMP/health.json" --write-out '%{http_code}' http://127.0.0.1:8080/health)"
-          test "$status" = "503"
-          grep -q 'ยังไม่ได้ตั้งค่า DATABASE_URL' "$RUNNER_TEMP/health.json"
+      - name: Integration-test PHP API against disposable PostgreSQL
+        run: bash .github/scripts/php-integration-test.sh
